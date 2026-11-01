@@ -99,7 +99,8 @@ export const projects: Project[] = [
     title: 'PetVera: Pet Vaccine & Health Records',
     description: 'Keeps every pet\'s vaccinations, medications, weight and documents in one place, with reminders and records ready to show the vet or boarding.',
     image: '/projects/pethealth-poster.jpg',
-    techStack: ['React Native', 'TypeScript', 'Local Notifications', 'PDF Export']
+    techStack: ['React Native', 'TypeScript', 'Local Notifications', 'PDF Export'],
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=app.idevzone.pethealth'
   },
   {
     id: 'timberlens',
