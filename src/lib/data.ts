@@ -70,13 +70,13 @@ export const projects: Project[] = [
     playStoreUrl: 'https://play.google.com/store/apps/details?id=ca.miriver.app'
   },
   {
-    id: 'stepura',
-    title: 'Stepura: Walking Step Tracker',
-    description: 'Turns daily walking into virtual expeditions with streaks, challenges and insights. Uses a custom Kotlin native module for hardware step counting and ships in multiple languages.',
-    image: '/projects/stepura-feature.jpg',
-    techStack: ['React Native', 'Kotlin Native Module', 'TypeScript', 'i18n'],
-    appStoreUrl: 'https://apps.apple.com/us/app/stepura-walking-step-tracker/id6806730489',
-    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepura'
+    id: 'inobill',
+    title: 'InoBill: Invoice & Receipt Maker',
+    description: 'Create, preview and send professional invoices and estimates, track clients and payments, and see reports at a glance.',
+    image: '/projects/inobill-poster.jpg',
+    techStack: ['React Native', 'TypeScript', 'Firestore', 'PDF Generation'],
+    appStoreUrl: 'https://apps.apple.com/us/app/inobill-invoice-receipt-maker/id6812770338',
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.inobill'
   },
   {
     id: 'pastlight',
@@ -88,28 +88,12 @@ export const projects: Project[] = [
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.pastlight'
   },
   {
-    id: 'inobill',
-    title: 'InoBill: Invoice & Receipt Maker',
-    description: 'Create, preview and send professional invoices and estimates, track clients and payments, and see reports at a glance.',
-    image: '/projects/inobill-poster.jpg',
-    techStack: ['React Native', 'TypeScript', 'Firestore', 'PDF Generation'],
-    appStoreUrl: 'https://apps.apple.com/us/app/inobill-invoice-receipt-maker/id6812770338',
-    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.inobill'
-  },
-  {
     id: 'digitalzikr',
     title: 'DigitalZikr: Tasbeeh Counter',
     description: 'Six real tasbeeh devices drawn in Skia, each with its own gestures, sounds and haptics, plus a dhikr library, daily goals, Salah-time reminders, Ramadan mode and home-screen widgets in English, Urdu and Arabic.',
     image: '/projects/digitalzikr-poster.jpg',
     techStack: ['React Native', 'Expo', 'Skia', 'Reanimated', 'In-App Purchases'],
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.noortasbeeh.app'
-  },
-  {
-    id: 'halallenz',
-    title: 'HalalLenz: Halal Ingredient Scanner',
-    description: 'Scan a barcode or photograph an ingredient list and get a clear verdict — Halal, Doubtful or Not halal — with the ingredient that decided it, following your own school of thought.',
-    image: '/projects/halallenz-poster.jpg',
-    techStack: ['React Native', 'Expo', 'AI Vision', 'Barcode Scanning']
   },
   {
     id: 'pethealth',
@@ -120,11 +104,27 @@ export const projects: Project[] = [
     playStoreUrl: 'https://play.google.com/store/apps/details?id=app.idevzone.pethealth'
   },
   {
+    id: 'stepura',
+    title: 'Stepura: Walking Step Tracker',
+    description: 'Turns daily walking into virtual expeditions with streaks, challenges and insights. Uses a custom Kotlin native module for hardware step counting and ships in multiple languages.',
+    image: '/projects/stepura-feature.jpg',
+    techStack: ['React Native', 'Kotlin Native Module', 'TypeScript', 'i18n'],
+    appStoreUrl: 'https://apps.apple.com/us/app/stepura-walking-step-tracker/id6806730489',
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepura'
+  },
+  {
     id: 'timberlens',
     title: 'TimberLens: Wood & Furniture ID',
     description: 'Point the camera at wood or furniture and AI identifies the species, style and estimated value, with restoration and build guides.',
     image: '/projects/timberlens-poster.jpg',
     techStack: ['React Native', 'TypeScript', 'Firebase', 'AI Vision']
+  },
+  {
+    id: 'halallenz',
+    title: 'HalalLenz: Halal Ingredient Scanner',
+    description: 'Scan a barcode or photograph an ingredient list and get a clear verdict — Halal, Doubtful or Not halal — with the ingredient that decided it, following your own school of thought.',
+    image: '/projects/halallenz-poster.jpg',
+    techStack: ['React Native', 'Expo', 'AI Vision', 'Barcode Scanning']
   }
 ];
 
