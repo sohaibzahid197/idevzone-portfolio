@@ -52,6 +52,15 @@ export const projects: Project[] = [
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.biteset.app'
   },
   {
+    id: 'santadrop',
+    title: 'SantaDrop: Secret Santa Draw',
+    description: 'Gift exchanges from invite to reveal: share one link or QR code, guests join without an account, and a fair, private draw with exclusions keeps every match secret. Includes wishlists, anonymous questions, White Elephant mode and a gift-day reveal.',
+    image: '/projects/santadrop-poster.jpg',
+    techStack: ['React Native', 'TypeScript', 'Firebase', 'Cloud Functions', 'Node.js'],
+    appStoreUrl: 'https://apps.apple.com/app/santadrop-secret-santa-draw/id6818181815',
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.secretsanta'
+  },
+  {
     id: 'miriver',
     title: 'MiRiver: Live Traffic & Community',
     description: 'Real-time community traffic app with a live map, incident reports that expire automatically, a community feed and a points-and-tiers reward system, managed from a Next.js admin panel.',
@@ -86,6 +95,14 @@ export const projects: Project[] = [
     techStack: ['React Native', 'TypeScript', 'Firestore', 'PDF Generation'],
     appStoreUrl: 'https://apps.apple.com/us/app/inobill-invoice-receipt-maker/id6812770338',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.inobill'
+  },
+  {
+    id: 'digitalzikr',
+    title: 'DigitalZikr: Tasbeeh Counter',
+    description: 'Six real tasbeeh devices drawn in Skia, each with its own gestures, sounds and haptics, plus a dhikr library, daily goals, Salah-time reminders, Ramadan mode and home-screen widgets in English, Urdu and Arabic.',
+    image: '/projects/digitalzikr-poster.jpg',
+    techStack: ['React Native', 'Expo', 'Skia', 'Reanimated', 'In-App Purchases'],
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.noortasbeeh.app'
   },
   {
     id: 'halallenz',
