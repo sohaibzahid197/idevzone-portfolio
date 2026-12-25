@@ -1,291 +1,221 @@
 'use client';
 
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { ArrowDown, Github, Linkedin, Star, ShieldCheck, BadgeCheck } from 'lucide-react';
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
-import dynamic from 'next/dynamic';
-import MagneticButton from '@/components/MagneticButton';
-import { scrollToSection } from '@/components/SmoothScroll';
+import { ArrowRight, Star } from 'lucide-react';
+import StoreLinks from '@/components/StoreLinks';
 import { prefersReducedMotion } from '@/hooks/use-reduced-motion';
+import { projects } from '@/lib/data';
 import { siteConfig } from '@/lib/site-config';
 
-const ParticleNetwork = dynamic(() => import('@/components/ParticleNetwork'), {
-  ssr: false,
-  loading: () => null,
-});
+const HERO = { screen: 'timberlens', glow: '#4a5cff' };
 
-const TYPE_SPEED_MS = 45;
-// Lines up with the fade-in delay of the wrapper below, so the first character
-// lands as the paragraph appears rather than while it is still transparent.
-const TYPE_START_DELAY_MS = 800;
+// The apps the phone turns through, in order.
+const showcase = [
+  { id: 'miriver', glow: '#1f8fd6', line: 'Drivers report what is on the road. Everyone nearby sees it live.' },
+  { id: 'santadrop', glow: '#e0283c', line: 'Share one link, draw names, and keep every match secret until gift day.' },
+  { id: 'digitalzikr', glow: '#12a46f', line: 'Six tasbeeh devices drawn by code, each with its own sound and touch.' },
+].map((item) => ({ ...item, project: projects.find((project) => project.id === item.id)! }));
 
-// The name is revealed one character at a time, so it is split here to keep the
-// visible glyphs and the h1's accessible name from drifting apart.
-const [firstName, ...restOfName] = siteConfig.name.split(' ');
-const lastName = restOfName.join(' ');
+const glows = [HERO.glow, ...showcase.map((item) => item.glow)];
+const screens = [HERO.screen, ...showcase.map((item) => item.id)].map((id) => `/apps/${id}-screen.webp`);
+const icons = projects.map((project) => `/apps/${project.id}-icon.webp`);
 
-/**
- * Types `text` out once and then stops - no delete/retype loop, and no timers
- * left running for the life of the page. The complete sentence is rendered on
- * the server and on the first client render, so crawlers and visitors without
- * JavaScript get it in full; while the animation runs, the untyped remainder
- * stays in the flow (hidden) so the line box - and the layout - never shifts.
- */
-function Typewriter({ text }: { text: string }) {
-  // null means "not animating": render every character.
-  const [typedLength, setTypedLength] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-
-    // The first tick clears the sentence, every tick after it adds a character.
-    let index = -1;
-
-    const tick = () => {
-      index += 1;
-      setTypedLength(index);
-      if (index < text.length) {
-        timer = setTimeout(tick, index === 0 ? TYPE_START_DELAY_MS : TYPE_SPEED_MS);
-      }
-    };
-
-    let timer = setTimeout(tick, 0);
-
-    return () => clearTimeout(timer);
-  }, [text]);
-
-  const typedCount = typedLength ?? text.length;
-  const isTyping = typedLength !== null && typedLength < text.length;
-
-  return (
-    <>
-      {/* Screen readers get the stable, complete sentence; the copy below is a
-          purely visual effect. */}
-      <span className="sr-only">{text}</span>
-      <span aria-hidden="true">
-        {text.slice(0, typedCount)}
-        {isTyping && (
-          <>
-            <motion.span
-              animate={{ opacity: [1, 0, 1] }}
-              transition={{ duration: 0.8, repeat: Infinity }}
-              className="text-blue-500 ml-0.5"
-            >
-              |
-            </motion.span>
-            <span className="invisible">{text.slice(typedCount)}</span>
-          </>
-        )}
-      </span>
-    </>
-  );
-}
+const toRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export default function HeroSection() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end start"]
-  });
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const [fallback, setFallback] = useState<number | null>(null);
 
-  const y = useTransform(scrollYProgress, [0, 1], [0, 100]);
-  const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
+  useEffect(() => {
+    const section = sectionRef.current;
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    const text = textRef.current;
+    if (!section || !stage || !canvas || !text) return;
 
-  // GSAP character reveal animation
-  useGSAP(() => {
-    const chars = nameRef.current?.querySelectorAll('.hero-char');
-    if (!chars || chars.length === 0) return;
+    const still = prefersReducedMotion();
+    const steps = Array.from(stage.querySelectorAll<HTMLElement>('[data-step]'));
+    const colours = glows.map(toRgb);
+    const last = steps.length ? showcase.length : 0;
+    const pointer = { x: 0, y: 0 };
+    const eased = { x: 0, y: 0 };
+    let scene: import('@/components/phone-scene').PhoneScene | null = null;
+    let progress = 0;
+    let frame = 0;
+    let previous = performance.now();
+    let visible = true;
+    let cancelled = false;
 
-    // Reduced motion: leave the characters exactly where the markup put them.
-    if (prefersReducedMotion()) return;
+    const target = () => {
+      const travel = section.offsetHeight - stage.offsetHeight;
+      return Math.min(last, Math.max(0, (-section.getBoundingClientRect().top / travel) * last));
+    };
 
-    gsap.set(chars, { y: 60, opacity: 0, rotateX: -40 });
-    gsap.to(chars, {
-      y: 0,
-      opacity: 1,
-      rotateX: 0,
-      stagger: 0.035,
-      duration: 0.7,
-      ease: 'back.out(1.7)',
-      delay: 0.4,
+    // Text and colour follow the same number as the phone.
+    const paint = () => {
+      for (const element of steps) {
+        const distance = Number(element.dataset.step) - progress;
+        const opacity = Math.min(1, Math.max(0, 1.6 - Math.abs(distance) * 4.2));
+        element.style.opacity = String(opacity);
+        element.style.visibility = opacity === 0 ? 'hidden' : 'visible';
+        element.style.setProperty('--shift', still ? '0' : distance.toFixed(3));
+      }
+      const from = Math.min(last - 1, Math.floor(progress));
+      const t = progress - from;
+      const rgb = colours[from].map((value, i) => Math.round(value + (colours[from + 1][i] - value) * t));
+      stage.style.setProperty('--glow', rgb.join(' '));
+      stage.style.setProperty('--opening', Math.max(0, 1 - progress * 1.4).toFixed(3));
+    };
+
+    const tick = (now: number) => {
+      frame = visible ? requestAnimationFrame(tick) : 0;
+      // Time based, so the motion takes as long on a slow phone as on a fast one.
+      const elapsed = Math.min(0.1, (now - previous) / 1000);
+      previous = now;
+      const ease = (speed: number) => 1 - Math.exp(-speed * elapsed);
+      const goal = target();
+      progress = still ? Math.round(goal) : progress + (goal - progress) * ease(8);
+      if (Math.abs(goal - progress) < 0.0005) progress = goal;
+      eased.x += (pointer.x - eased.x) * ease(4);
+      eased.y += (pointer.y - eased.y) * ease(4);
+      paint();
+      if (scene) scene.render(progress, now / 1000, eased);
+      else setFallback((shown) => (shown === null ? shown : Math.round(progress)));
+    };
+
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -((event.clientY / window.innerHeight) * 2 - 1);
+    };
+
+    const fit = () =>
+      scene?.resize(stage.clientWidth, stage.clientHeight, text.getBoundingClientRect().bottom - stage.getBoundingClientRect().top);
+    const resizeObserver = new ResizeObserver(fit);
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !frame) frame = requestAnimationFrame(tick);
     });
-  }, { scope: nameRef });
 
-  const splitChars = (text: string) => {
-    return text.split('').map((char, i) => (
-      <span
-        key={i}
-        aria-hidden="true"
-        className="hero-char inline-block"
-      >
-        {char === ' ' ? '\u00A0' : char}
-      </span>
-    ));
-  };
+    import('@/components/phone-scene')
+      .then(({ createPhoneScene }) => {
+        if (cancelled) return;
+        const onReady = () => {
+          canvas.style.opacity = '1';
+        };
+        scene = createPhoneScene({ canvas, screens, glows, icons, still, onReady });
+        fit();
+      })
+      // No WebGL: show the same screens in a flat phone instead.
+      .catch(() => !cancelled && setFallback(0));
+
+    progress = target();
+    resizeObserver.observe(stage);
+    resizeObserver.observe(text);
+    visibility.observe(section);
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    frame = requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      visibility.disconnect();
+      window.removeEventListener('pointermove', onPointer);
+      scene?.dispose();
+    };
+  }, []);
 
   return (
-    <section
-      ref={containerRef}
-      id="home"
-      className="relative min-h-svh flex items-center justify-center overflow-hidden bg-[#0a0a0a]"
-    >
-      {/* Layer 1: Aurora Borealis Background */}
-      <div className="aurora-container" aria-hidden="true">
-        <div className="aurora-layer-1" />
-        <div className="aurora-layer-2" />
-        <div className="aurora-layer-3" />
-      </div>
+    <section id="home" ref={sectionRef} className="relative" style={{ height: `${(showcase.length + 1) * 115}svh` }}>
+      {/* "See the apps" lands where the first app has settled. */}
+      <span id="apps" className="absolute left-0" style={{ top: `${((showcase.length + 1) * 115 - 100) / showcase.length}svh`, scrollMarginTop: '-88px' }} />
 
-      {/* Animated Gradient Mesh Blobs */}
-      <div className="absolute inset-0">
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-blue-500/[0.07] rounded-full blur-[120px] animate-mesh-1" />
-        <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-purple-500/[0.05] rounded-full blur-[120px] animate-mesh-2" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-          <div className="w-[600px] h-[600px] bg-indigo-500/[0.04] rounded-full blur-[150px] animate-mesh-3" />
-        </div>
-      </div>
-
-      {/* Subtle grid pattern */}
-      <div
-        className="absolute inset-0 opacity-[0.02]"
-        style={{
-          backgroundImage: `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`,
-          backgroundSize: '60px 60px'
-        }}
-      />
-
-      {/* Layer 2: Interactive Particle Network */}
-      <ParticleNetwork />
-
-      {/* Layer 3: Content */}
-      <motion.div
-        style={{ y, opacity }}
-        className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
-      >
-        {/* Label */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="mb-6"
-        >
-          <span className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-full text-blue-400 text-sm font-medium">
-            <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-            Available for Projects
-          </span>
-        </motion.div>
-
-        {/* Name - GSAP Character Reveal */}
-        <h1
-          ref={nameRef}
-          aria-label={siteConfig.name}
-          className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold mb-6 tracking-tight"
-          style={{ perspective: '1000px' }}
-        >
-          <span className="text-white">{splitChars(`${firstName} `)}</span>
-          <span className="text-blue-400">{splitChars(lastName)}</span>
-        </h1>
-
-        {/* Title */}
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.6 }}
-          className="text-xl md:text-2xl text-neutral-400 font-medium mb-8"
-        >
-          Full Stack Web & Mobile Developer{' '}
-          <span className="text-blue-400">+</span>{' '}
-          Founder of iDevZone
-        </motion.h2>
-
-        {/* Typewriter */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.8 }}
-          className="max-w-2xl mx-auto mb-12 min-h-[3.5rem]"
-        >
-          <p className="text-lg text-neutral-500 leading-relaxed">
-            <Typewriter text={siteConfig.tagline} />
+      <div ref={stageRef} className="stage sticky top-0 h-svh overflow-hidden">
+        {showcase.map((item, index) => (
+          <p
+            key={item.id}
+            data-step={index + 1}
+            aria-hidden="true"
+            className="stage-name"
+            style={{ opacity: 0, visibility: 'hidden' }}
+          >
+            {item.project.title.split(':')[0]}
           </p>
-        </motion.div>
+        ))}
 
-        {/* CTA Buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 1.0 }}
-          className="flex flex-col sm:flex-row gap-4 justify-center"
-        >
-          <MagneticButton>
-            <a
-              href={siteConfig.social.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-blue-500/25 hover:-translate-y-0.5"
-            >
-              <Github className="w-5 h-5" />
-              View GitHub
-            </a>
-          </MagneticButton>
-          <MagneticButton>
-            <a
-              href={siteConfig.social.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 border border-white/[0.12] hover:border-white/[0.25] text-white font-semibold rounded-lg transition-all duration-200 hover:bg-white/[0.04] hover:-translate-y-0.5"
-            >
-              <Linkedin className="w-5 h-5" />
-              Connect on LinkedIn
-            </a>
-          </MagneticButton>
-        </motion.div>
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-1000"
+        />
+        {fallback !== null && (
+          <div className="absolute left-1/2 top-[42%] aspect-[0.472] h-[52%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[2.2rem] border-[7px] border-black ring-1 ring-white/30">
+            <Image src={screens[fallback]} alt="" fill sizes="300px" className="object-cover" />
+          </div>
+        )}
 
-        {/* Upwork trust strip - read before anyone scrolls */}
-        <motion.a
-          href={siteConfig.social.upwork}
-          target="_blank"
-          rel="noopener noreferrer"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 1.2 }}
-          className="mt-8 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-5 py-3 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] text-sm text-neutral-300 transition-colors"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-blue-400" aria-hidden="true" />
-            Top Rated on Upwork
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <BadgeCheck className="w-4 h-4 text-green-400" aria-hidden="true" />
-            100% Job Success
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Star className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-            5.0 client rating
-          </span>
-        </motion.a>
-      </motion.div>
+        {/* Opening */}
+        <div data-step="0" className="absolute inset-0">
+          <div className="shell flex h-full flex-col pt-24 md:pt-28 wide:justify-center wide:pt-16">
+            <h1 className="hero-title">
+              {siteConfig.name} builds iPhone and Android apps.
+            </h1>
+            <p className="mt-4 max-w-[27rem] text-base text-white/80 md:mt-6 md:text-xl">
+              I design them, code them and put them on the App Store and Google Play.
+            </p>
+            <div ref={textRef} className="mt-6 flex flex-wrap items-center gap-3 wide:mt-9">
+              <a
+                href="#contact"
+                className="inline-flex min-h-13 items-center gap-2 rounded-full bg-white px-5 sm:px-7 font-semibold text-[#0b0c0f] transition-transform hover:scale-[1.03]"
+              >
+                Start a project
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a
+                href="#apps"
+                className="inline-flex min-h-13 items-center rounded-full border border-white/30 bg-black/50 px-5 sm:px-7 font-semibold transition-colors hover:bg-white/15"
+              >
+                See the apps
+              </a>
+              <a
+                href={siteConfig.social.upwork}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden w-full items-center gap-2 pt-5 text-white/80 underline-offset-4 hover:underline wide:flex"
+              >
+                <Star className="h-4 w-4 fill-[#ffc94d] text-[#ffc94d]" aria-hidden="true" />
+                5.0 on Upwork, Top Rated, 100% Job Success
+              </a>
+            </div>
+          </div>
+        </div>
 
-      {/* Scroll Indicator */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.4 }}
-        className="absolute bottom-8 left-1/2 -translate-x-1/2"
-      >
-        <motion.button
-          onClick={() => scrollToSection('#projects')}
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 2, repeat: Infinity }}
-          className="flex flex-col items-center gap-2 text-neutral-600 hover:text-neutral-400 transition-colors"
-        >
-          <span className="text-xs font-medium uppercase tracking-widest">Scroll</span>
-          <ArrowDown className="w-4 h-4" />
-        </motion.button>
-      </motion.div>
+        {/* One caption per app */}
+        {showcase.map((item, index) => (
+          <div
+            key={item.id}
+            data-step={index + 1}
+            className="stage-caption absolute inset-x-0 bottom-0"
+            style={{ opacity: 0, visibility: 'hidden' }}
+          >
+            <div className="shell flex flex-col gap-5 pb-8 wide:flex-row wide:items-end wide:justify-between wide:pb-14">
+              <div className="flex max-w-[25rem] items-start gap-4">
+                <Image src={`/apps/${item.id}-icon.webp`} alt="" width={56} height={56} className="h-14 w-14" />
+                <div>
+                  <h2 className="text-xl font-bold leading-tight">{item.project.title}</h2>
+                  <p className="mt-1.5 text-white/80">{item.line}</p>
+                </div>
+              </div>
+              <StoreLinks project={item.project} tone="dark" />
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

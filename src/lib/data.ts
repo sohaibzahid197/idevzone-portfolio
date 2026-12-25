@@ -183,3 +183,9 @@ export const skills: Skill[] = [
 
 // Single source for the scrolling tech band, so Marquee never drifts from skills.
 export const techStackNames: string[] = skills.map((skill) => skill.label);
+
+// An app counts as live only when it has a store link, so the figure on the
+// page can never run ahead of what a visitor can actually open.
+export const liveAppCount: number = projects.filter(
+  (project) => project.appStoreUrl || project.playStoreUrl
+).length;
