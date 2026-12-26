@@ -4,13 +4,12 @@ import { ArrowUp, Check } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import StoreLinks from '@/components/StoreLinks';
-import { homeChoices, replyTo, SEND_IT, shortName } from '@/lib/chat-replies';
+import { homeChoices, isAside, problemWith, refusal, replyTo, SEND_IT, shortName, tidy, type Key } from '@/lib/chat-replies';
 import { liveAppCount } from '@/lib/data';
 import { sendMessage } from '@/lib/send-message';
 import { siteConfig } from '@/lib/site-config';
 import type { Project } from '@/types';
 
-type Key = 'kind' | 'idea' | 'start' | 'name' | 'email';
 /** `asked` holds questions from the middle of the chat that only Sohaib can answer. */
 export type Answers = Partial<Record<Key | 'asked', string>>;
 
@@ -31,8 +30,6 @@ interface Question {
   options?: string[];
   placeholder: string;
   maxLength: number;
-  /** What is wrong with an answer, or nothing when it is fine. */
-  check: (value: string) => string | undefined;
 }
 
 const ideaQuestions: Record<string, string> = {
@@ -50,7 +47,6 @@ const questions: Question[] = [
     options: ['New app', 'Fix my app', 'Redesign', 'Not sure'],
     placeholder: 'Or type your own',
     maxLength: 120,
-    check: (value) => (value.length < 2 ? 'Pick one, or type your own.' : undefined),
   },
   {
     key: 'idea',
@@ -58,7 +54,6 @@ const questions: Question[] = [
     ask: ({ kind = '' }) => ideaQuestions[kind] ?? (kind.startsWith('Something like') ? 'Nice. What should yours do, and who is it for?' : 'No problem. Tell me a little about it.'),
     placeholder: 'A sentence or two',
     maxLength: 2000,
-    check: (value) => (value.length < 10 ? 'A few more words, please.' : undefined),
   },
   {
     key: 'start',
@@ -67,7 +62,6 @@ const questions: Question[] = [
     options: ['Now', 'This month', 'Just planning'],
     placeholder: 'Or type a date',
     maxLength: 120,
-    check: (value) => (value.length < 2 ? 'Pick one, or type a date.' : undefined),
   },
   {
     key: 'name',
@@ -75,7 +69,6 @@ const questions: Question[] = [
     ask: () => 'What is your name?',
     placeholder: 'Your name',
     maxLength: 100,
-    check: (value) => (value.length < 2 ? 'Please enter your name.' : undefined),
   },
   {
     key: 'email',
@@ -83,8 +76,6 @@ const questions: Question[] = [
     ask: ({ name = '' }) => `Thanks, ${name.split(' ')[0].slice(0, 24)}. Which email should I reply to?`,
     placeholder: 'you@example.com',
     maxLength: 254,
-    // The same rule as the API
-    check: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value) ? undefined : 'That email does not look right.'),
   },
 ];
 
@@ -111,10 +102,10 @@ function load(): { answers: Answers; draft: string; talk: Turn[] } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}');
     const answers: Answers = {};
-    for (const { key, check } of questions) {
+    for (const { key } of questions) {
       const saidBefore = saved.answers?.[key];
       const value = typeof saidBefore === 'string' ? clean(saidBefore) : '';
-      if (!check(value)) answers[key] = value;
+      if (!problemWith(key, value)) answers[key] = value;
     }
     if (typeof saved.answers?.asked === 'string') answers.asked = clean(saved.answers.asked);
     const talk: Turn[] = [];
@@ -297,15 +288,15 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
     let all = answers;
     if (started) {
       turn.at = question.key;
-      if (reply.forSohaib) all = { ...answers, asked: [answers.asked, said].filter(Boolean).join(' / ').slice(0, 600) };
+      if (reply.forSohaib && !refusal(question.key, said)) all = { ...answers, asked: [answers.asked, said].filter(Boolean).join(' / ').slice(0, 600) };
     } else {
       const begin = said === SEND_IT ? { kind: 'Question', idea: lastTurn?.said } : reply.begin;
       if (begin) {
         all = { ...answers };
         turn.fills = [];
-        for (const { key, check } of questions) {
+        for (const { key } of questions) {
           const value = key === 'kind' || key === 'idea' ? begin[key] : undefined;
-          if (!value || check(value)) continue;
+          if (!value || problemWith(key, value)) continue;
           all[key] = value;
           turn.fills.push(key);
         }
@@ -320,12 +311,12 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
 
   const answer = (raw: string, byTyping = false) => {
     if (!question || typing) return;
-    const value = clean(raw);
-    if (!started || (byTyping && !editing && replyTo(value).aside)) {
-      say(value, byTyping);
+    const value = tidy(question.key, clean(raw));
+    if (!started || (byTyping && !editing && isAside(question.key, clean(raw)))) {
+      say(raw, byTyping);
       return;
     }
-    const wrong = question.check(value);
+    const wrong = problemWith(question.key, value);
     if (wrong) {
       setProblem(wrong);
       return;
@@ -412,12 +403,13 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
 
   // Up to the current question; all of them while checking or changing an answer
   const answered = question && !editing ? steps.slice(0, steps.indexOf(question)) : steps;
+  const refusedEmail = question?.key === 'email' && !editing && lastTurn?.at === 'email' && Boolean(refusal('email', lastTurn.said));
   const choices = started ? question?.options : (lastReply?.choices ?? homeChoices);
 
   const turnBubbles = (turn: Turn, index: number) => {
     const reply = replyTo(turn.said);
     const waiting = typing && turn === lastTurn && (turn.at ? turn.at === question?.key : !started);
-    const text = turn.at ? (reply.forSohaib ? `${reply.text} I’ve added it to your message.` : reply.text) : [reply.text, reply.tail].filter(Boolean).join(' ');
+    const text = turn.at ? refusal(turn.at, turn.said) ?? (reply.forSohaib ? `${reply.text} I’ve added it to your message.` : reply.text) : [reply.text, reply.tail].filter(Boolean).join(' ');
     return (
       <div key={index} className="contents">
         <Bubble from="visitor">{turn.said}</Bubble>
@@ -583,9 +575,9 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
 
         {question ? (
           <>
-            {choices && !typing && (
+            {(choices || refusedEmail) && !typing && (
               <div className="flex flex-wrap gap-2 pb-3">
-                {choices.map((option, index) => (
+                {choices?.map((option, index) => (
                   <button
                     key={option}
                     type="button"
@@ -597,9 +589,9 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
                     {option}
                   </button>
                 ))}
-                {!started && lastTurn && lastReply?.forSohaib && (
+                {(refusedEmail || (!started && lastTurn && lastReply?.forSohaib)) && (
                   <a
-                    href={`${siteConfig.social.whatsapp}?text=${encodeURIComponent(lastTurn.said)}`}
+                    href={refusedEmail ? whatsappLink(answers) : `${siteConfig.social.whatsapp}?text=${encodeURIComponent(lastTurn?.said ?? '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={chipClasses}

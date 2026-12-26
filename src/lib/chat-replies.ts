@@ -91,6 +91,10 @@ const facts: { test: RegExp; text: string; tail?: string; choices?: string[]; fo
     forSohaib: true,
   },
   {
+    test: /\bwho (are|r) (you|u)\b|\bwho is (this|sohaib)\b|\bwhat do you do\b|\babout you\b/,
+    text: 'I’m Sohaib. I design and build apps for iPhone and Android. These quick replies are automatic, and I answer messages myself.',
+  },
+  {
     test: /\b(are you|is this|am i talking to|talking to) .*\b(bot|robot|ai|real|human|person|automatic)\b|\bchat ?bot\b/,
     text: 'These quick answers are automatic. Anything you send me, I read and answer myself.',
   },
@@ -137,6 +141,98 @@ function plain(text: string) {
 
 const asksSomething = /^(how|what|whats|which|who|where|when|why|do|does|did|can|could|will|would|is|are|have|tell me|show me)\b/;
 
+export type Key = 'kind' | 'idea' | 'start' | 'name' | 'email';
+
+// Only about the visitor, so "it does not say anything" stays a description of a bug
+const refusing =
+  /^(no|nope|nah|no thanks|skip|pass|none|nothing|nobody|no one|why|secret|private|i wont|(i )?dont want( to)?)$|(\bi (dont|do not|wont|will not|never)|\bim not|\bi am not|^(dont|do not|wont|not)) (want to |wanna |like to |going to |gonna )?(tell|telling|say|saying|share|sharing|give|giving|answer)\b|\b(id|i|i would) (rather|prefer) not\b|^(rather|prefer) not\b|\bnone of your\b|\bnot your business\b|^(i have )?no (name|email)$|\bi (dont|do not) have (an? )?(name|email)\b|\bwhy do you (need|want|ask)\b/;
+
+const notTelling: Record<Key, string> = {
+  kind: 'No problem. Just pick the closest one.',
+  idea: 'No problem. A few words are enough, so I know how to help.',
+  start: 'No problem. A rough idea is fine, or pick “Just planning”.',
+  name: 'No problem. A first name or nickname is fine.',
+  email: 'No problem, but I need an email to write back to. You can also use WhatsApp instead.',
+};
+
+/** What to say when someone does not want to answer a question. */
+export function refusal(key: Key, said: string): string | undefined {
+  const text = plain(said);
+  // A longer text can say "I don't want to share data" and still describe an app
+  return text.split(' ').length <= 9 && refusing.test(text) ? notTelling[key] : undefined;
+}
+
+/** Keyboard mashing, only symbols, or the same letter over and over. */
+function isNoise(said: string) {
+  const words = plain(said).split(' ').filter(Boolean);
+  return words.every(
+    (word) =>
+      /(.)\1{3,}/u.test(word) ||
+      /asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert[yz]|zxcv|xcvb/.test(word) ||
+      /^[b-df-hj-np-tv-xz]{5,}$/.test(word)
+  );
+}
+
+const isSmallTalk = (said: string) => small.some(({ test }) => test.test(plain(said)));
+const isYesNo = (said: string) => /^(ok|okay|yes|yeah|yep|sure|cool|nice|great|good|test|testing)$/.test(plain(said));
+
+/** Picks the real answer out of a sentence: "my name is Ali" is "Ali". */
+export function tidy(key: Key, said: string): string {
+  const text = plain(said);
+  if (key === 'kind' && /^(i )?(dont know|do not know|not sure|no idea|idk|maybe)( yet)?$/.test(text)) return 'Not sure';
+  if (key === 'start' && /^(asap|as soon as possible|right now|today|immediately)$/.test(text)) return 'Now';
+  if (key === 'email') return said.match(/[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]{2,}/)?.[0].replace(/[.!?]+$/, '') ?? said;
+  if (key === 'name') return said.replace(/^((hi|hello|hey)[,!. ]+)?((my |the )?name(['’]?s| is)|i am|i['’]?m|this is|it['’]?s|call me)\s+/i, '').replace(/[.!,]+$/, '') || said;
+  return said;
+}
+
+const mailTypos: [RegExp, string][] = [
+  [/@(gmial|gamil|gmal|gmai|gnail|gmaill|gmil)\.\w+$/i, '@gmail.com'],
+  [/@(hotmial|hotmal|hotnail)\.\w+$/i, '@hotmail.com'],
+  [/@(outlok|outloo|otlook)\.\w+$/i, '@outlook.com'],
+  [/@(yaho|yahooo|yhoo)\.\w+$/i, '@yahoo.com'],
+  [/\.(con|cmo|ocm|comm)$/i, '.com'],
+];
+
+/** What is wrong with an answer, or nothing when it can be used. */
+export function problemWith(key: Key, said: string): string | undefined {
+  const no = refusal(key, said);
+  if (no) return no;
+  const text = plain(said);
+  const words = text.split(' ').length;
+  const empty = isNoise(said) || isSmallTalk(said) || isYesNo(said);
+  switch (key) {
+    case 'kind':
+      return said.length < 2 || empty || !/\p{L}/u.test(said) ? 'Pick one, or type what you need.' : undefined;
+    case 'idea':
+      if (empty || !/\p{L}/u.test(said)) return 'Please tell me a little about it in a few words.';
+      return said.length < 10 ? 'A few more words, please.' : undefined;
+    case 'start':
+      return said.length < 2 || empty ? 'Pick one, or type a date.' : undefined;
+    case 'name':
+      if (said.includes('@')) return 'That looks like an email. What is your name?';
+      if (said.length < 2 || empty || /\d/.test(said) || !/\p{L}{2}/u.test(said)) return 'Please enter your name.';
+      return words > 6 || said.endsWith('?') ? 'Just your name, please.' : undefined;
+    case 'email': {
+      // The same rule as the API
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(said) || /\.\.|@[.-]|[.-]@|^\./.test(said)) return 'That email does not look right.';
+      const typo = mailTypos.find(([test]) => test.test(said));
+      return typo ? `Did you mean ${said.replace(typo[0], typo[1])}?` : undefined;
+    }
+  }
+}
+
+/** True for something said to the chat, not an answer to the open question. */
+export function isAside(key: Key, said: string): boolean {
+  if (refusal(key, said) || replyTo(said).aside) return true;
+  const text = plain(said);
+  if (!said.trim().endsWith('?') || said.length > 90) return false;
+  // "Why is my app slow?" describes the problem; "What is your age?" does not
+  return key === 'idea' || key === 'kind'
+    ? /^(who|what|where|when|why|are you|do you|did you)\b/.test(text) && !/\bapps?\b/.test(text)
+    : asksSomething.test(text);
+}
+
 export function replyTo(said: string): Reply {
   const text = plain(said);
   const words = text.split(' ').length;
@@ -150,6 +246,11 @@ export function replyTo(said: string): Reply {
   if (said.startsWith(LIKE)) return { text: '', choices: [], begin: { kind: said } };
   if (text === plain(START)) return { text: '', choices: [], begin: {} };
   if (/^(fix|repair) (my|our|an|the) app$/.test(text)) return { text: '', choices: [], begin: { kind: 'Fix my app' } };
+
+  if (refusing.test(text) && words <= 9) return { text: 'No problem. What would you like to do?', choices: homeChoices };
+  if (isNoise(said) || /^\d+$/.test(text.replace(/ /g, ''))) {
+    return { text: 'I didn’t get that. Could you say it another way?', choices: homeChoices };
+  }
 
   const talk = small.find(({ test }) => test.test(text));
   if (talk) return { text: talk.text, tail: talk.tail, choices: homeChoices, aside: true };
@@ -195,7 +296,7 @@ export function replyTo(said: string): Reply {
     };
   }
 
-  if (/^(ok|okay|cool|nice|great|good|yes|yeah|no|nope|help)$/.test(text)) {
+  if (/^(ok|okay|cool|nice|great|good|yes|yeah|yep|sure|test|testing|help|i need help|help me)$/.test(text)) {
     return { text: 'What would you like to do?', choices: homeChoices };
   }
 
