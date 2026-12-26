@@ -3,7 +3,7 @@
  * known words, and says so when it finds none. Edit the wording here.
  */
 
-import { liveAppCount, projects } from '@/lib/data';
+import { projects } from '@/lib/data';
 import type { Project } from '@/types';
 
 export interface Reply {
@@ -120,7 +120,7 @@ const facts: { test: RegExp; text: string; tail?: string; choices?: string[]; fo
   },
   {
     test: /\b(reviews?|ratings?|upwork|testimonials?|experience|trust|past clients)\b/,
-    text: `I’m Top Rated on Upwork with a 5.0 score, and I have ${liveAppCount} live apps you can try.`,
+    text: 'I’m Top Rated on Upwork with a 5.0 score, and you can try my apps on the App Store and Google Play.',
     choices: ['See your apps', START],
   },
   {
@@ -257,7 +257,7 @@ export function replyTo(said: string): Reply {
 
   if (/\b(see|show|view|list|which|what)\b.*\b(apps|work|portfolio|projects)\b|^(your |my )?(apps|portfolio|projects|work)$/.test(text) && question && findApps(text).length === 0 && !/\bhow\b/.test(text)) {
     return {
-      text: `${liveAppCount} of my apps are live. Tap one to see it.`,
+      text: 'Here’s my work. Tap an app to see it.',
       apps: projects,
       choices: [START, 'How do you work?'],
       aside: asking,

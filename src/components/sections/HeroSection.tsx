@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Pointer, Star } from 'lucide-react';
 import type { PhoneScene } from '@/components/phone-scene';
 import StoreLinks from '@/components/StoreLinks';
-import { liveAppCount, projects } from '@/lib/data';
+import { projects } from '@/lib/data';
 import { siteConfig } from '@/lib/site-config';
 
 const HERO = { id: 'timberlens', glow: '#c47426' };
@@ -277,7 +277,7 @@ export default function HeroSection() {
           <div className="shell flex h-full flex-col pt-22 md:pt-26 wide:justify-center wide:pt-16 short:pt-14">
             <h1 className="hero-title">{siteConfig.name} builds iPhone and Android apps.</h1>
             <p className="mt-4 max-w-[29rem] text-base text-white/80 md:mt-6 md:text-xl wide:max-w-[min(29rem,42vw)] short:mt-3 short:text-base">
-              {liveAppCount} are live today. I design them, code them and put them on the App Store and Google Play.
+              I take your app from first idea to the App Store and Google Play. Design, code and launch, all by me.
             </p>
             <div ref={textRef} className="mt-5 flex flex-wrap items-center gap-3 wide:mt-9 short:mt-4">
               <a

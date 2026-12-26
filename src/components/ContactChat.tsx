@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import StoreLinks from '@/components/StoreLinks';
 import { homeChoices, isAside, problemWith, refusal, replyTo, SEND_IT, shortName, tidy, type Key } from '@/lib/chat-replies';
-import { liveAppCount } from '@/lib/data';
 import { sendMessage } from '@/lib/send-message';
 import { siteConfig } from '@/lib/site-config';
 import type { Project } from '@/types';
@@ -466,7 +465,7 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
               <Image key={id} src={`/apps/${id}-icon.webp`} alt="" width={44} height={44} className="app-icon h-11 w-11 ring-[3px] ring-[#0f1116]" />
             ))}
           </div>
-          <p>{liveAppCount} live apps</p>
+          <p>Live on the App Store and Google Play</p>
           <p>5.0 on Upwork, Top Rated</p>
         </div>
         <div className="mt-auto" />

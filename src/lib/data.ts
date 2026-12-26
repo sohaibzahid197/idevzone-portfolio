@@ -187,9 +187,3 @@ export const skills: Skill[] = [
   { name: 'Postman', label: 'Postman', category: 'tools', color: '#ff6c37', icon: 'postman' },
   { name: 'Figma', label: 'Figma', category: 'tools', color: '#f24e1e', icon: 'figma' }
 ];
-
-// An app counts as live only when it has a store link, so the figure on the
-// page can never run ahead of what a visitor can actually open.
-export const liveAppCount: number = projects.filter(
-  (project) => project.appStoreUrl || project.playStoreUrl
-).length;

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import { siteConfig } from "@/lib/site-config";
-import { liveAppCount, skills } from "@/lib/data";
+import { skills } from "@/lib/data";
 import "./globals.css";
 
 const hankenGrotesk = Hanken_Grotesk({
@@ -11,7 +11,7 @@ const hankenGrotesk = Hanken_Grotesk({
 
 // Brand last, so a search for "idevzone" matches the strongest on-page signal.
 const title = `${siteConfig.name} — ${siteConfig.role} | ${siteConfig.brand}`;
-const description = `${siteConfig.name} builds iPhone and Android apps, from the first idea to the App Store and Google Play. See ${liveAppCount} live apps and client reviews from Upwork.`;
+const description = `${siteConfig.name} builds iPhone and Android apps, from the first idea to the App Store and Google Play. See the live apps and client reviews from Upwork.`;
 
 /**
  * Person + WebSite structured data, built from siteConfig so the machine
