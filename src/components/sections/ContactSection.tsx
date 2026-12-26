@@ -199,7 +199,7 @@ export default function ContactSection() {
         <div>
           <h2 className="section-title max-w-[12ch]">Tell me about your app.</h2>
           <p className="mt-5 max-w-[36ch] text-lg text-muted">
-            Answer five quick questions. Your message comes straight to me, and I reply within 24 hours.
+            Ask about my apps, or tell me about yours. Your message comes straight to me, and I reply within 24 hours.
           </p>
         </div>
         {/* Contact links land here, so the whole chat fits on a phone screen */}

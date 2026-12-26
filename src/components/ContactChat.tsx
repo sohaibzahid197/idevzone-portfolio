@@ -3,12 +3,25 @@
 import { ArrowUp, Check } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import StoreLinks from '@/components/StoreLinks';
+import { homeChoices, replyTo, SEND_IT, shortName } from '@/lib/chat-replies';
 import { liveAppCount } from '@/lib/data';
 import { sendMessage } from '@/lib/send-message';
 import { siteConfig } from '@/lib/site-config';
+import type { Project } from '@/types';
 
 type Key = 'kind' | 'idea' | 'start' | 'name' | 'email';
-export type Answers = Partial<Record<Key, string>>;
+/** `asked` holds questions from the middle of the chat that only Sohaib can answer. */
+export type Answers = Partial<Record<Key | 'asked', string>>;
+
+/** Something the visitor said outside the five questions. The reply is worked out from it. */
+interface Turn {
+  said: string;
+  /** The question that was open at the time, if any. */
+  at?: Key;
+  /** Set when this started the five questions, with the answers it already gave. */
+  fills?: Key[];
+}
 
 interface Question {
   key: Key;
@@ -26,13 +39,14 @@ const ideaQuestions: Record<string, string> = {
   'New app': 'Nice. What should the app do, and who is it for?',
   'Fix my app': 'I can help with that. Which app is it, and what is going wrong?',
   Redesign: 'Good. Which app is it, and what should feel better?',
+  Question: 'Sure. What would you like to ask?',
 };
 
 const questions: Question[] = [
   {
     key: 'kind',
     label: 'Project',
-    ask: () => 'Hi, I’m Sohaib. What are you building?',
+    ask: () => 'What are you building?',
     options: ['New app', 'Fix my app', 'Redesign', 'Not sure'],
     placeholder: 'Or type your own',
     maxLength: 120,
@@ -41,7 +55,7 @@ const questions: Question[] = [
   {
     key: 'idea',
     label: 'Details',
-    ask: ({ kind = '' }) => ideaQuestions[kind] ?? 'No problem. Tell me a little about it.',
+    ask: ({ kind = '' }) => ideaQuestions[kind] ?? (kind.startsWith('Something like') ? 'Nice. What should yours do, and who is it for?' : 'No problem. Tell me a little about it.'),
     placeholder: 'A sentence or two',
     maxLength: 2000,
     check: (value) => (value.length < 10 ? 'A few more words, please.' : undefined),
@@ -49,7 +63,7 @@ const questions: Question[] = [
   {
     key: 'start',
     label: 'Start',
-    ask: () => 'Great. When do you want to start?',
+    ask: () => 'Got it. When do you want to start?',
     options: ['Now', 'This month', 'Just planning'],
     placeholder: 'Or type a date',
     maxLength: 120,
@@ -75,8 +89,8 @@ const questions: Question[] = [
 ];
 
 /** The chat as one message, for the email and for the plain form. */
-export function toMessage({ kind, idea, start }: Answers) {
-  return [kind && `Project: ${kind}`, start && `Start: ${start}`, idea && `\n${idea}`].filter(Boolean).join('\n');
+export function toMessage({ kind, idea, start, asked }: Answers) {
+  return [kind && `Project: ${kind}`, start && `Start: ${start}`, idea && `\n${idea}`, asked && `\nAlso asked: ${asked}`].filter(Boolean).join('\n');
 }
 
 function whatsappLink(answers: Answers) {
@@ -91,7 +105,9 @@ function clean(value: string) {
   return value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').trim();
 }
 
-function load(): { answers: Answers; draft: string } {
+const isKey = (value: unknown): value is Key => questions.some(({ key }) => key === value);
+
+function load(): { answers: Answers; draft: string; talk: Turn[] } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}');
     const answers: Answers = {};
@@ -100,15 +116,25 @@ function load(): { answers: Answers; draft: string } {
       const value = typeof saidBefore === 'string' ? clean(saidBefore) : '';
       if (!check(value)) answers[key] = value;
     }
-    return { answers, draft: typeof saved.draft === 'string' ? saved.draft : '' };
+    if (typeof saved.answers?.asked === 'string') answers.asked = clean(saved.answers.asked);
+    const talk: Turn[] = [];
+    for (const turn of Array.isArray(saved.talk) ? saved.talk : []) {
+      if (typeof turn?.said !== 'string') continue;
+      talk.push({
+        said: turn.said,
+        at: isKey(turn.at) ? turn.at : undefined,
+        fills: Array.isArray(turn.fills) ? turn.fills.filter(isKey) : undefined,
+      });
+    }
+    return { answers, draft: typeof saved.draft === 'string' ? saved.draft : '', talk };
   } catch {
-    return { answers: {}, draft: '' };
+    return { answers: {}, draft: '', talk: [] };
   }
 }
 
-function save(answers: Answers, draft = '') {
+function save(answers: Answers, draft = '', talk: Turn[] = []) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ answers, draft }));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ answers, draft, talk }));
   } catch {
     // Private windows can refuse storage; the chat still works without it.
   }
@@ -122,6 +148,7 @@ export function clearChat() {
 function Bubble({ from, children }: { from: 'me' | 'visitor'; children: React.ReactNode }) {
   return (
     <div
+      data-from={from}
       className={`bubble max-w-[85%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 ${
         from === 'me' ? 'self-start rounded-bl-md bg-[#23262e]' : 'self-end rounded-br-md bg-[#ffc94d] text-[#0b0c0f]'
       }`}
@@ -132,6 +159,58 @@ function Bubble({ from, children }: { from: 'me' | 'visitor'; children: React.Re
   );
 }
 
+/** One app with its store buttons, or several to pick from. */
+function AppCards({ apps, onPick, disabled }: { apps: Project[]; onPick: (name: string) => void; disabled: boolean }) {
+  if (apps.length === 1) {
+    const [app] = apps;
+    return (
+      <div className="bubble w-full self-start rounded-2xl rounded-bl-md bg-[#23262e] p-4">
+        <div className="flex items-center gap-3">
+          <Image src={`/apps/${app.id}-icon.webp`} alt="" width={52} height={52} className="app-icon h-13 w-13 shrink-0" />
+          <div className="min-w-0 leading-tight">
+            <p className="font-semibold">{shortName(app)}</p>
+            <p className="mt-0.5 text-sm text-muted">{app.title.split(': ')[1]}</p>
+          </div>
+        </div>
+        <p className="my-3 text-[0.95rem]">{app.description}</p>
+        {app.appStoreUrl || app.playStoreUrl ? (
+          <StoreLinks project={app} tone="dark" />
+        ) : (
+          <p className="text-sm text-muted">No store link yet.</p>
+        )}
+      </div>
+    );
+  }
+  const many = apps.length > 3;
+  return (
+    <ul className={`bubble w-full self-start rounded-2xl rounded-bl-md bg-[#23262e] ${many ? 'grid grid-cols-3 gap-y-1 p-2 min-[360px]:grid-cols-4' : 'p-1.5'}`}>
+      {apps.map((app) => (
+        <li key={app.id}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onPick(shortName(app))}
+            className={`flex w-full items-center rounded-xl transition-colors enabled:hover:bg-white/10 ${many ? 'flex-col gap-1.5 px-0.5 py-2 text-center' : 'gap-3 p-2.5 text-left'}`}
+          >
+            <Image src={`/apps/${app.id}-icon.webp`} alt="" width={44} height={44} className="app-icon h-11 w-11 shrink-0" />
+            {many ? (
+              <span className="text-xs leading-tight">{shortName(app)}</span>
+            ) : (
+              <span className="min-w-0 leading-tight">
+                <span className="block font-semibold">{shortName(app)}</span>
+                <span className="mt-0.5 block text-sm text-muted">{app.title.split(': ')[1]}</span>
+              </span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const chipClasses =
+  'bubble inline-flex min-h-11 items-center rounded-full border border-[#ffc94d]/70 px-4 font-semibold text-[#ffc94d] transition-colors hover:bg-[#ffc94d] hover:text-[#0b0c0f] aria-pressed:bg-[#ffc94d] aria-pressed:text-[#0b0c0f]';
+
 interface ContactChatProps {
   answers: Answers;
   onAnswers: (answers: Answers) => void;
@@ -140,9 +219,12 @@ interface ContactChatProps {
   onBusy: (busy: boolean) => void;
 }
 
-/** The contact form as a conversation: five short questions, a summary, then send. */
+/** Answers questions about the apps, then takes the contact form as a conversation: five short questions, a summary, send. */
 export default function ContactChat({ answers, onAnswers, onSent, onBusy }: ContactChatProps) {
   const [draft, setDraft] = useState('');
+  const [talk, setTalk] = useState<Turn[]>([]);
+  /** Typing keeps the cursor in the field; tapping a button moves on to the next button. */
+  const [typed, setTyped] = useState(false);
   const [editing, setEditing] = useState<Key | null>(null);
   const [typing, setTyping] = useState(false);
   const [problem, setProblem] = useState('');
@@ -155,15 +237,22 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
   /** Stops a second click before the button has had time to change. */
   const busy = useRef(false);
 
-  const question = questions.find(({ key }) => (editing ? key === editing : !answers[key]));
+  // Someone who only has a question is not asked when to start
+  const steps = questions.filter(({ key }) => key !== 'start' || answers.kind !== 'Question');
+  const question = steps.find(({ key }) => (editing ? key === editing : !answers[key]));
   const sending = status === 'sending';
   const sent = status === 'sent';
+  /** False while the visitor is only asking around. */
+  const started = Boolean(answers.kind) || talk.some(({ fills }) => fills);
+  const lastTurn = talk.at(-1);
+  const lastReply = lastTurn && replyTo(lastTurn.said);
 
   useEffect(() => {
     const id = setTimeout(() => {
       const saved = load();
       if (Object.keys(saved.answers).length > 0) onAnswers(saved.answers);
       if (saved.draft) setDraft(saved.draft);
+      setTalk(saved.talk);
     });
     return () => clearTimeout(id);
     // Only once, when the chat first shows
@@ -178,11 +267,18 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
 
   // Keep the newest message in view, and hand the keyboard to whatever comes next
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    const box = log.current;
+    if (box) {
+      box.scrollTop = box.scrollHeight;
+      // A long answer starts at the question, not at its last line
+      const said = started ? undefined : [...box.querySelectorAll('[data-from="visitor"]')].at(-1);
+      const hidden = said ? box.getBoundingClientRect().top + 12 - said.getBoundingClientRect().top : 0;
+      if (hidden > 0) box.scrollTop -= hidden;
+    }
     if (typing || !moveFocus.current) return;
     moveFocus.current = false;
     footer.current?.querySelector<HTMLElement>('[data-next]')?.focus({ preventScroll: true });
-  }, [typing, question?.key, status, problem, answers]);
+  }, [typing, question?.key, status, problem, answers, talk, started]);
 
   const next = () => {
     moveFocus.current = true;
@@ -191,9 +287,44 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
     setTyping(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
 
-  const answer = (raw: string) => {
+  /** Small talk and questions: replies, or starts the five questions. */
+  const say = (raw: string, byTyping = false) => {
+    const said = clean(raw);
+    if (!said || typing || sending || !question) return;
+    setTyped(byTyping);
+    const reply = replyTo(said);
+    const turn: Turn = { said };
+    let all = answers;
+    if (started) {
+      turn.at = question.key;
+      if (reply.forSohaib) all = { ...answers, asked: [answers.asked, said].filter(Boolean).join(' / ').slice(0, 600) };
+    } else {
+      const begin = said === SEND_IT ? { kind: 'Question', idea: lastTurn?.said } : reply.begin;
+      if (begin) {
+        all = { ...answers };
+        turn.fills = [];
+        for (const { key, check } of questions) {
+          const value = key === 'kind' || key === 'idea' ? begin[key] : undefined;
+          if (!value || check(value)) continue;
+          all[key] = value;
+          turn.fills.push(key);
+        }
+      }
+    }
+    const turns = [...talk, turn];
+    setTalk(turns);
+    onAnswers(all);
+    save(all, '', turns);
+    next();
+  };
+
+  const answer = (raw: string, byTyping = false) => {
     if (!question || typing) return;
     const value = clean(raw);
+    if (!started || (byTyping && !editing && replyTo(value).aside)) {
+      say(value, byTyping);
+      return;
+    }
     const wrong = question.check(value);
     if (wrong) {
       setProblem(wrong);
@@ -201,7 +332,7 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
     }
     const all = { ...answers, [question.key]: value };
     onAnswers(all);
-    save(all);
+    save(all, '', talk);
     setEditing(null);
     next();
   };
@@ -250,6 +381,8 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
   const startAgain = () => {
     const { name, email } = answers;
     onAnswers({ name, email });
+    setTalk([]);
+    setTyped(false);
     onSent(false);
     setStatus('idle');
     next();
@@ -258,17 +391,17 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
   const changeDraft = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setDraft(event.target.value);
     setProblem('');
-    if (!editing) save(answers, event.target.value);
+    if (!editing) save(answers, event.target.value, talk);
   };
 
   const field = {
-    'data-next': question?.options ? undefined : true,
-    name: question?.key,
+    'data-next': (started ? question?.options : !typed) ? undefined : true,
+    name: started ? question?.key : 'question',
     value: draft,
     onChange: changeDraft,
-    maxLength: question?.maxLength,
-    placeholder: question?.placeholder,
-    'aria-label': question?.ask(answers),
+    maxLength: started ? question?.maxLength : 2000,
+    placeholder: started ? question?.placeholder : 'Ask me something',
+    'aria-label': started ? question?.ask(answers) : 'Ask me something',
     'aria-invalid': Boolean(problem),
     'aria-describedby': problem ? 'chat-problem' : undefined,
     enterKeyHint: 'send' as const,
@@ -278,7 +411,37 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
   };
 
   // Up to the current question; all of them while checking or changing an answer
-  const answered = question && !editing ? questions.slice(0, questions.indexOf(question)) : questions;
+  const answered = question && !editing ? steps.slice(0, steps.indexOf(question)) : steps;
+  const choices = started ? question?.options : (lastReply?.choices ?? homeChoices);
+
+  const turnBubbles = (turn: Turn, index: number) => {
+    const reply = replyTo(turn.said);
+    const waiting = typing && turn === lastTurn && (turn.at ? turn.at === question?.key : !started);
+    const text = turn.at ? (reply.forSohaib ? `${reply.text} I’ve added it to your message.` : reply.text) : [reply.text, reply.tail].filter(Boolean).join(' ');
+    return (
+      <div key={index} className="contents">
+        <Bubble from="visitor">{turn.said}</Bubble>
+        {!turn.fills && !waiting && (
+          <>
+            <Bubble from="me">{text}</Bubble>
+            {reply.apps && <AppCards apps={reply.apps} onPick={(name) => say(name)} disabled={started} />}
+          </>
+        )}
+      </div>
+    );
+  };
+
+  /** What was said while a question was open, then the question again without its opening words. */
+  const asides = (key: Key, ask: string) => {
+    const turns = talk.filter(({ at }) => at === key);
+    if (turns.length === 0) return null;
+    return (
+      <>
+        {turns.map(turnBubbles)}
+        {!(typing && question?.key === key) && <Bubble from="me">{ask.replace(/^[^.?!]+[.!] /, '')}</Bubble>}
+      </>
+    );
+  };
 
   return (
     <div className="relative flex [overflow-anchor:none] h-[min(42rem,calc(100svh-6.5rem))] min-h-[27rem] flex-col overflow-hidden rounded-[2.5rem] border-[6px] border-[#050506] bg-[#0f1116] shadow-[var(--phone-frame),0_40px_80px_-30px_rgb(0_0_0/0.7)] short:min-h-[20rem]">
@@ -286,14 +449,14 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
         <Image src="/sohaib-zahid.jpeg" alt="" width={44} height={44} className="h-11 w-11 rounded-full object-cover" />
         <div className="leading-tight">
           <p className="font-semibold">{siteConfig.name}</p>
-          <p className="mt-0.5 text-sm text-muted">Replies within 24 hours</p>
+          <p className="mt-0.5 text-sm text-muted">Automatic quick replies</p>
         </div>
       </div>
       {/* How far along the visitor is */}
       <div aria-hidden="true" className="h-0.5 bg-white/15">
         <div
           className="h-full origin-left bg-[#ffc94d] transition-transform duration-500"
-          style={{ transform: `scaleX(${answered.length / questions.length})` }}
+          style={{ transform: `scaleX(${answered.length / steps.length})` }}
         />
       </div>
 
@@ -315,12 +478,25 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
           <p>5.0 on Upwork, Top Rated</p>
         </div>
         <div className="mt-auto" />
-        {answered.map(({ key, ask }) => (
-          <div key={key} className="contents">
-            <Bubble from="me">{ask(answers)}</Bubble>
-            <Bubble from="visitor">{answers[key]}</Bubble>
-          </div>
-        ))}
+        <Bubble from="me">Hi, I’m Sohaib. Ask me about my apps, or tell me about yours.</Bubble>
+        {talk.filter(({ at }) => !at).map(turnBubbles)}
+        {answered.map(({ key, ask }) =>
+          // Already said in the visitor's own words above
+          talk.some(({ fills }) => fills?.includes(key)) ? null : (
+            <div key={key} className="contents">
+              <Bubble from="me">{ask(answers)}</Bubble>
+              {asides(key, ask(answers))}
+              <Bubble from="visitor">{answers[key]}</Bubble>
+            </div>
+          )
+        )}
+        {/* Stays above the reply to whatever was said instead of an answer */}
+        {started && question && !editing && talk.some(({ at }) => at === question.key) && (
+          <>
+            <Bubble from="me">{question.ask(answers)}</Bubble>
+            {asides(question.key, question.ask(answers))}
+          </>
+        )}
 
         {typing ? (
           <div aria-hidden="true" className="bubble flex gap-1 self-start rounded-2xl rounded-bl-md bg-[#23262e] px-4 py-4">
@@ -328,10 +504,12 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
               <span key={dot} className="typing-dot h-1.5 w-1.5 rounded-full bg-white/70" style={{ animationDelay: `${dot * 0.15}s` }} />
             ))}
           </div>
-        ) : question ? (
-          <Bubble key={`ask-${question.key}`} from="me">
-            {editing ? 'Sure. What should it say?' : question.ask(answers)}
-          </Bubble>
+        ) : !started ? null : question ? (
+          (editing || !talk.some(({ at }) => at === question.key)) && (
+            <Bubble key={`ask-${question.key}`} from="me">
+              {editing ? 'Sure. What should it say?' : question.ask(answers)}
+            </Bubble>
+          )
         ) : (
           <div className="bubble w-full self-start rounded-2xl rounded-bl-md bg-[#23262e] px-4 py-3">
             <p>
@@ -339,7 +517,7 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
               {sent ? 'This is what you sent:' : 'Does this look right?'}
             </p>
             <dl className="mt-2 text-base">
-              {questions.map(({ key, label }) => (
+              {steps.map(({ key, label }) => (
                 <div key={key} className="flex items-center gap-2 border-t border-white/15 sm:gap-3">
                   <dt className="w-14 shrink-0 text-sm text-muted">{label}</dt>
                   <dd className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">
@@ -360,6 +538,12 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
                   )}
                 </div>
               ))}
+              {answers.asked && (
+                <div className="flex items-center gap-2 border-t border-white/15 sm:gap-3">
+                  <dt className="w-14 shrink-0 text-sm text-muted">Asked</dt>
+                  <dd className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">{answers.asked}</dd>
+                </div>
+              )}
             </dl>
           </div>
         )}
@@ -399,51 +583,61 @@ export default function ContactChat({ answers, onAnswers, onSent, onBusy }: Cont
 
         {question ? (
           <>
-            {question.options && !typing && (
+            {choices && !typing && (
               <div className="flex flex-wrap gap-2 pb-3">
-                {question.options.map((option, index) => (
+                {choices.map((option, index) => (
                   <button
                     key={option}
                     type="button"
-                    data-next={index === 0 ? true : undefined}
+                    data-next={index === 0 && (started || !typed) ? true : undefined}
                     onClick={() => answer(option)}
                     aria-pressed={editing ? answers[question.key] === option : undefined}
-                    className="bubble min-h-11 rounded-full border border-[#ffc94d]/70 px-4 font-semibold text-[#ffc94d] transition-colors hover:bg-[#ffc94d] hover:text-[#0b0c0f] aria-pressed:bg-[#ffc94d] aria-pressed:text-[#0b0c0f]"
+                    className={chipClasses}
                   >
                     {option}
                   </button>
                 ))}
+                {!started && lastTurn && lastReply?.forSohaib && (
+                  <a
+                    href={`${siteConfig.social.whatsapp}?text=${encodeURIComponent(lastTurn.said)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={chipClasses}
+                  >
+                    WhatsApp
+                  </a>
+                )}
               </div>
             )}
             <form
               noValidate
               onSubmit={(event) => {
                 event.preventDefault();
-                answer(draft);
+                answer(draft, true);
               }}
               className="flex items-end gap-2"
             >
-              {question.key === 'idea' ? (
+              {started && question.key === 'idea' ? (
                 <textarea
                   {...field}
                   rows={2}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
                     event.preventDefault();
-                    answer(draft);
+                    answer(draft, true);
                   }}
                   className={`${field.className} max-h-32 resize-none [field-sizing:content]`}
                 />
               ) : (
                 <input
                   {...field}
-                  type={question.key === 'email' ? 'email' : 'text'}
-                  autoComplete={question.key === 'email' || question.key === 'name' ? question.key : 'off'}
+                  type={started && question.key === 'email' ? 'email' : 'text'}
+                  autoComplete={started && (question.key === 'email' || question.key === 'name') ? question.key : 'off'}
                 />
               )}
               <button
                 type="submit"
-                aria-label="Send answer"
+                aria-label="Send"
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ffc94d] text-[#0b0c0f] transition-colors hover:bg-[#ffd678]"
               >
                 <ArrowUp className="h-5 w-5" aria-hidden="true" />
