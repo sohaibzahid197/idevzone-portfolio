@@ -7,8 +7,8 @@ import Logo from './Logo';
 const navItems = [
   { name: 'Apps', href: '#apps' },
   { name: 'Reviews', href: '#reviews' },
+  { name: 'How it works', href: '#process' },
   { name: 'About', href: '#about' },
-  { name: 'Experience', href: '#experience' },
 ];
 
 export default function Navbar() {
@@ -17,9 +17,9 @@ export default function Navbar() {
 
   useEffect(() => {
     const update = () => {
-      // Stay clear over the 3D stage; its own top edge is already dark.
+      // Clear while the 3D stage is pinned; solid as soon as anything scrolls under it.
       const stage = document.getElementById('home');
-      setScrolled(window.scrollY > (stage ? stage.offsetHeight - 80 : 40));
+      setScrolled(window.scrollY > (stage ? stage.offsetHeight - window.innerHeight : 40));
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
@@ -28,23 +28,36 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
+    const root = document.documentElement;
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const close = () => setOpen(false);
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
+    // The page behind stays put while the menu is open.
+    root.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
+    return () => {
+      root.style.overflow = '';
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+    };
   }, [open]);
 
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
-        scrolled || open ? 'bg-black/70 backdrop-blur-xl' : ''
+        scrolled || open ? 'bg-background' : ''
       }`}
     >
-      <nav aria-label="Main" className="shell">
-        <div className="flex h-18 items-center justify-between">
+      {open && (
+        <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 -z-10 bg-black/70 md:hidden" />
+      )}
+      <nav aria-label="Main" className="shell bg-inherit">
+        <div className="flex h-18 items-center justify-between short:h-14">
           <Logo />
           <div className="hidden items-center gap-7 md:flex">
             {navItems.map((item) => (
-              <a key={item.href} href={item.href} className="text-white/85 transition-colors hover:text-white">
+              <a key={item.href} href={item.href} className="inline-flex min-h-11 items-center text-white/85 transition-colors hover:text-white">
                 {item.name}
               </a>
             ))}
@@ -55,19 +68,28 @@ export default function Navbar() {
               Contact
             </a>
           </div>
+          <div className="flex items-center gap-3 md:hidden">
+            <a
+              href="#contact"
+              onClick={() => setOpen(false)}
+              className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-semibold text-[#0b0c0f]"
+            >
+              Contact me
+            </a>
           <button
             type="button"
             onClick={() => setOpen(!open)}
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             aria-controls="mobile-nav"
-            className="-mr-2 grid h-11 w-11 place-items-center md:hidden"
+            className="-mr-2 grid h-11 w-11 place-items-center"
           >
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
+          </div>
         </div>
-        <div id="mobile-nav" hidden={!open} className="pb-6 md:hidden">
-          {[...navItems, { name: 'Contact', href: '#contact' }].map((item) => (
+        <div id="mobile-nav" hidden={!open} className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto pb-6 md:hidden">
+          {navItems.map((item) => (
             <a
               key={item.href}
               href={item.href}

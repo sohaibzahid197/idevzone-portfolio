@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import { siteConfig } from "@/lib/site-config";
-import { skills } from "@/lib/data";
+import { liveAppCount, skills } from "@/lib/data";
 import "./globals.css";
 
 const hankenGrotesk = Hanken_Grotesk({
@@ -11,7 +11,7 @@ const hankenGrotesk = Hanken_Grotesk({
 
 // Brand last, so a search for "idevzone" matches the strongest on-page signal.
 const title = `${siteConfig.name} — ${siteConfig.role} | ${siteConfig.brand}`;
-const description = `Portfolio of ${siteConfig.name}, ${siteConfig.role}. Explore my projects, skills, achievements, and experience.`;
+const description = `${siteConfig.name} builds iPhone and Android apps, from the first idea to the App Store and Google Play. See ${liveAppCount} live apps and client reviews from Upwork.`;
 
 /**
  * Person + WebSite structured data, built from siteConfig so the machine
@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title,
   description,
-  keywords: [siteConfig.name, siteConfig.brand, "Full Stack Developer", "Mobile App Developer", "React Native", "Next.js", "AI", "Portfolio"],
+  keywords: [siteConfig.name, siteConfig.brand, "Mobile App Developer", "iPhone App Developer", "Android App Developer", "React Native", "Next.js", "AI", "Portfolio"],
   authors: [{ name: siteConfig.name }],
   creator: siteConfig.name,
   publisher: siteConfig.brand,
@@ -74,11 +74,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/favicon.svg',
-  },
   openGraph: {
     title,
     description,
@@ -86,22 +81,12 @@ export const metadata: Metadata = {
     siteName: siteConfig.brand,
     locale: "en_US",
     type: "website",
-    // Rendered by src/app/opengraph-image.tsx. Declared explicitly rather than
-    // left to the file convention so the card is visible in this file.
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: title,
-      },
-    ],
+    // The picture is src/app/opengraph-image.jpg; Next adds it here and to Twitter.
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/opengraph-image"],
   },
   robots: {
     index: true,
@@ -127,9 +112,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={hankenGrotesk.variable}>
       <body
-        className={`${hankenGrotesk.variable} antialiased`}
+        className="antialiased"
         suppressHydrationWarning
       >
         <a

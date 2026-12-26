@@ -5,6 +5,8 @@ export interface Testimonial {
   job: string;
   period: string;
   headline: string;
+  // A line lifted word for word from `quote`.
+  excerpt: string;
   quote: string;
   endorsements: string[];
 }
@@ -14,25 +16,28 @@ export interface Testimonial {
 export const testimonials: Testimonial[] = [
   {
     id: 'phase-2',
-    job: 'Senior Mobile App Developer — Native iOS/Android Phase 2 MVP',
+    job: 'Native iOS and Android app, phase 2',
     period: 'Jun – Aug 2026',
     headline: 'There\u2019s no one better for the job.',
+    excerpt: 'Any changes, challenges, or additional work were communicated clearly, and he was always extremely reasonable when it came to negotiating scope and cost.',
     quote: 'Working with Sohaib has been an exceptional experience from start to finish. He is punctual, reliable, highly communicative, and always made sure I understood what was happening throughout the development process. What stood out most was how fair and transparent he was. Any changes, challenges, or additional work were communicated clearly, and he was always extremely reasonable when it came to negotiating scope and cost. I never felt like I was being taken advantage of \u2014 I genuinely felt like he cared about the success of the project. \u2026 I would recommend Sohaib without hesitation to anyone looking for a skilled, trustworthy developer who takes pride in his work. \u2026 As far as I\u2019m concerned, there\u2019s no one better for the job.',
     endorsements: ['Native App', 'iOS Development', 'Mobile App Development', 'Reliable']
   },
   {
     id: 'store-launch',
-    job: 'Senior React Native (Expo) Dev — Security Hardening, UI Polish & App Stores Launch',
+    job: 'React Native app: security, polish and store launch',
     period: 'Feb – Jun 2026',
     headline: 'Expertly navigated the submission processes for both the App Store and Google Play.',
+    excerpt: 'His communication is consistently clear, and he handles project milestones and administrative details with complete professionalism and integrity.',
     quote: 'Sohaib is an outstanding mobile developer who delivered excellent results on our React Native application. He successfully managed the technical build and expertly navigated the submission processes for both the App Store and Google Play. His communication is consistently clear, and he handles project milestones and administrative details with complete professionalism and integrity. He is highly skilled, reliable, and a valuable asset to any development project. I highly recommend him.',
     endorsements: ['Reliable', 'Clear Communicator', 'Professional']
   },
   {
     id: 'phase-1',
-    job: 'Senior Mobile App Developer — Native iOS/Android Phase 1 MVP',
+    job: 'Native iOS and Android app, phase 1',
     period: 'May – Jun 2026',
     headline: 'He delivers results quickly, pays attention to detail, and takes pride in his work.',
+    excerpt: 'He has also been very respectful of our budget, helping us prioritize features and identify cost-effective solutions without compromising the overall vision of the project.',
     quote: 'Sohaib has been an absolute pleasure to work with throughout the development of our app. From day one, he has been highly communicative, responsive, and committed to delivering quality work. What impressed me most was his ability to work efficiently without sacrificing quality. He delivers results quickly, pays attention to detail, and takes pride in his work. Whenever challenges arose, he approached them with a solution-oriented mindset and worked collaboratively to find the best path forward. He has also been very respectful of our budget, helping us prioritize features and identify cost-effective solutions without compromising the overall vision of the project. As a startup founder, that level of flexibility and transparency has been incredibly valuable. I would not hesitate to work with him again (already starting another contract with him) and would confidently recommend him to anyone looking for a skilled developer who delivers high-quality results.',
     endorsements: ['Committed to Quality', 'Solution Oriented', 'Clear Communicator', 'Detail Oriented']
   }
@@ -45,10 +50,10 @@ export const projects: Project[] = [
   {
     id: 'biteset',
     title: 'BiteSet: Meal Plan & Nutrition',
-    description: 'Personalised meal plans that balance your macros without calorie counting, with one-tap grocery lists, dish swaps and progress tracking. Backed by a custom API of 195 endpoints and an admin dashboard.',
+    description: 'Personalised meal plans that balance your macros without calorie counting, with one-tap grocery lists, dish swaps and progress tracking. I also built the server behind it and the dashboard that runs it.',
     image: '/projects/biteset-poster.jpg',
     techStack: ['React Native', 'Node.js', 'Express', 'Prisma', 'PostgreSQL'],
-    appStoreUrl: 'https://apps.apple.com/us/app/biteset-meal-plan-nutrition/id6805219049',
+    appStoreUrl: 'https://apps.apple.com/app/biteset-meal-planner-diet/id6805219049',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.biteset.app'
   },
   {
@@ -75,7 +80,7 @@ export const projects: Project[] = [
     description: 'Create, preview and send professional invoices and estimates, track clients and payments, and see reports at a glance.',
     image: '/projects/inobill-poster.jpg',
     techStack: ['React Native', 'TypeScript', 'Firestore', 'PDF Generation'],
-    appStoreUrl: 'https://apps.apple.com/us/app/inobill-invoice-receipt-maker/id6812770338',
+    appStoreUrl: 'https://apps.apple.com/app/inobill-invoice-receipt-maker/id6812770338',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.inobill'
   },
   {
@@ -84,7 +89,7 @@ export const projects: Project[] = [
     description: 'Restores old, scratched and faded photos with AI: repairs damage, sharpens faces and colourises, with a before/after slider and a personal gallery.',
     image: '/projects/pastlight-poster.jpg',
     techStack: ['React Native', 'Expo', 'AI Image Processing', 'In-App Purchases'],
-    appStoreUrl: 'https://apps.apple.com/us/app/pastlight-photo-restoration/id6813961505',
+    appStoreUrl: 'https://apps.apple.com/app/pastlight-photo-restoration/id6813961505',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.idevzone.pastlight'
   },
   {
@@ -93,6 +98,7 @@ export const projects: Project[] = [
     description: 'Six real tasbeeh devices drawn in Skia, each with its own gestures, sounds and haptics, plus a dhikr library, daily goals, Salah-time reminders, Ramadan mode and home-screen widgets in English, Urdu and Arabic.',
     image: '/projects/digitalzikr-poster.jpg',
     techStack: ['React Native', 'Expo', 'Skia', 'Reanimated', 'In-App Purchases'],
+    appStoreUrl: 'https://apps.apple.com/app/digitalzikr-dhikr-tasbihat/id6819056103',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.noortasbeeh.app'
   },
   {
@@ -106,10 +112,10 @@ export const projects: Project[] = [
   {
     id: 'stepura',
     title: 'Stepura: Walking Step Tracker',
-    description: 'Turns daily walking into virtual expeditions with streaks, challenges and insights. Uses a custom Kotlin native module for hardware step counting and ships in multiple languages.',
+    description: 'Turns daily walking into virtual expeditions with streaks, challenges and insights. It counts steps with the phone\'s own step sensor and comes in several languages.',
     image: '/projects/stepura-feature.jpg',
     techStack: ['React Native', 'Kotlin Native Module', 'TypeScript', 'i18n'],
-    appStoreUrl: 'https://apps.apple.com/us/app/stepura-walking-step-tracker/id6806730489',
+    appStoreUrl: 'https://apps.apple.com/app/stepura-walking-step-tracker/id6806730489',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepura'
   },
   {
@@ -117,7 +123,8 @@ export const projects: Project[] = [
     title: 'TimberLens: Wood & Furniture ID',
     description: 'Point the camera at wood or furniture and AI identifies the species, style and estimated value, with restoration and build guides.',
     image: '/projects/timberlens-poster.jpg',
-    techStack: ['React Native', 'TypeScript', 'Firebase', 'AI Vision']
+    techStack: ['React Native', 'TypeScript', 'Firebase', 'AI Vision'],
+    appStoreUrl: 'https://apps.apple.com/app/timberlens-furniture-flipping/id6821480639'
   },
   {
     id: 'halallenz',
@@ -180,9 +187,6 @@ export const skills: Skill[] = [
   { name: 'Postman', label: 'Postman', category: 'tools', color: '#ff6c37', icon: 'postman' },
   { name: 'Figma', label: 'Figma', category: 'tools', color: '#f24e1e', icon: 'figma' }
 ];
-
-// Single source for the scrolling tech band, so Marquee never drifts from skills.
-export const techStackNames: string[] = skills.map((skill) => skill.label);
 
 // An app counts as live only when it has a store link, so the figure on the
 // page can never run ahead of what a visitor can actually open.

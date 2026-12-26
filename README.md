@@ -1,20 +1,20 @@
 # Developer Portfolio
 
-Personal portfolio for **Sohaib Zahid** — Full Stack Web & Mobile Developer, founder of iDevZone.
+Personal portfolio for **Sohaib Zahid** — iPhone & Android App Developer, founder of iDevZone.
 Built with Next.js 16 (App Router), TypeScript and Tailwind CSS v4.
 
 ## Features
 
-- **Single-page layout** — nine sections with smooth scroll navigation
-- **Motion-rich** — GSAP scroll reveals, Framer Motion transitions, Lenis smooth scrolling, an interactive particle field
+- **Single-page layout** — apps, reviews, how it works, about and contact
+- **3D phone** — turns between real apps as you scroll and reacts to a tap; a flat phone shows where 3D cannot run
 - **Accessible by default** — skip link, live regions, honours `prefers-reduced-motion` throughout
-- **SEO-ready** — generated Open Graph image, JSON-LD Person schema, sitemap and robots routes
-- **Working contact form** — validated, rate-limited API route that delivers via Resend
+- **SEO-ready** — Open Graph image, JSON-LD Person schema, sitemap and robots routes
+- **Contact chat** — five questions, a summary, then send or continue on WhatsApp; a plain form is one tap away. Validated, rate-limited API route that delivers via Resend
 - **Fully responsive** — mobile-first, with touch-reachable controls
 
 ## Sections
 
-Hero · Tech marquee · Projects · Skills · About · Experience · Achievements · Education · Contact
+Opening with the 3D phone · Apps · Reviews · How it works · About · Contact
 
 ## Tech Stack
 
@@ -23,8 +23,8 @@ Hero · Tech marquee · Projects · Skills · About · Experience · Achievement
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript (strict) |
 | Styling | Tailwind CSS v4 (CSS-first `@theme`, no `tailwind.config`) |
-| Animation | GSAP + ScrollTrigger, Framer Motion, Lenis |
-| Particles | tsparticles (desktop only) |
+| 3D | three.js |
+| Animation | CSS scroll-driven animation |
 | Icons | Lucide React |
 | Email | Resend REST API (no SDK dependency) |
 | Deployment | Vercel-ready |
@@ -58,15 +58,15 @@ src/
 │   ├── api/contact/route.ts   # Validated, rate-limited contact endpoint
 │   ├── globals.css            # Theme tokens + keyframes (Tailwind v4 @theme)
 │   ├── layout.tsx             # Metadata, JSON-LD, skip link
-│   ├── opengraph-image.tsx    # Generated 1200x630 social card
+│   ├── icon.svg, favicon.ico, apple-icon.png
+│   ├── not-found.tsx
+│   ├── opengraph-image.jpg    # 1200x630 picture shown when the link is shared
 │   ├── robots.ts
 │   ├── sitemap.ts
 │   └── page.tsx
 ├── components/
-│   ├── sections/              # The nine page sections
-│   └── *.tsx                  # Navbar, Footer, motion primitives
-├── hooks/
-│   └── use-reduced-motion.ts  # SSR-safe motion preference
+│   ├── sections/              # The page sections
+│   └── *.tsx                  # Navbar, Footer, store links, the 3D phone
 ├── lib/
 │   ├── data.ts                # Projects + skills
 │   └── site-config.ts         # Single source of truth for identity
@@ -80,13 +80,10 @@ Almost everything lives in two files:
 - **`src/lib/site-config.ts`** — name, role, email, phone, location, social links, headline stats, tagline
 - **`src/lib/data.ts`** — projects and skills
 
-Experience, achievements and education are currently inline in their own section components.
+Work history and education are inline in `src/components/sections/AboutSection.tsx`.
 
 ### Before deploying
 
-- [ ] Point `siteConfig.url` at the real domain — the current value does not resolve, and canonical URLs, OG tags and the sitemap all derive from it
-- [ ] Replace the four Unsplash placeholder images in `data.ts` with real project screenshots
-- [ ] Add `liveUrl` / `githubUrl` per project once real URLs exist (cards hide the buttons while absent)
 - [ ] Set `RESEND_API_KEY` so the contact form can deliver
 
 ## Scripts

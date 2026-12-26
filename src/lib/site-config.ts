@@ -31,7 +31,7 @@ export interface SiteConfig {
 export const siteConfig: SiteConfig = {
   name: 'Sohaib Zahid',
   brand: 'iDevZone',
-  role: 'Full Stack Web & Mobile Developer',
+  role: 'iPhone & Android App Developer',
 
   url: 'https://idevzone.com',
 

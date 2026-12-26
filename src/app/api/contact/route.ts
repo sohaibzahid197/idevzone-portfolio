@@ -17,6 +17,9 @@ const EMAIL_MAX_LENGTH = 254;
 const MESSAGE_MIN_LENGTH = 10;
 const MESSAGE_MAX_LENGTH = 5000;
 
+/** How long to wait for Resend before telling the visitor it did not work. */
+const SEND_TIMEOUT_MS = 10_000;
+
 /** Deliberately permissive — enough to catch typos, not an RFC 5322 parser. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -69,7 +72,8 @@ function validate(body: unknown): ValidationResult {
   if (typeof email !== 'string') return { ok: false, error: 'Please enter your email address.' };
   if (typeof message !== 'string') return { ok: false, error: 'Please enter a message.' };
 
-  const trimmedName = name.trim();
+  // One line only, so a name cannot add lines that look like part of the email
+  const trimmedName = name.trim().replace(/\s+/g, ' ');
   const trimmedEmail = email.trim();
   const trimmedMessage = message.trim();
 
@@ -117,6 +121,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
   }
 
+  // The form hides this field from people, so only a bot fills it in. It gets an
+  // error, not a fake success, in case a browser ever autofills it for a person.
+  if ((body as { fax?: unknown } | null)?.fax) {
+    return NextResponse.json({ error: 'Could not send your message right now.' }, { status: 400 });
+  }
+
   const result = validate(body);
 
   if (!result.ok) {
@@ -127,16 +137,16 @@ export async function POST(request: NextRequest) {
 
   // No key means no email can be sent. Say so instead of faking a success.
   if (!apiKey) {
+    console.error('RESEND_API_KEY is not set, so the contact form cannot send.');
     return NextResponse.json(
-      { error: 'Contact form is not configured yet.', fallbackEmail: siteConfig.email },
+      { error: 'The form cannot send messages right now.', fallbackEmail: siteConfig.email },
       { status: 503 }
     );
   }
 
   const { name, email, message } = result.value;
 
-  // Subject is a single header line, so collapse any whitespace in the name.
-  const subject = `Portfolio enquiry from ${name.replace(/\s+/g, ' ')}`;
+  const subject = `Portfolio enquiry from ${name}`;
 
   // Plain text only — submitted values are never interpolated into HTML.
   const text = [`Name: ${name}`, `Email: ${email}`, '', message].join('\n');
@@ -144,6 +154,7 @@ export async function POST(request: NextRequest) {
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
@@ -169,6 +180,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Contact form failed unexpectedly:', error);
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return NextResponse.json({ error: 'Sending took too long.' }, { status: 504 });
+    }
     return NextResponse.json(
       { error: 'Something went wrong. Please try again.' },
       { status: 500 }
